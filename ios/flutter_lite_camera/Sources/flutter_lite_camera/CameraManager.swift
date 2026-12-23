@@ -15,6 +15,8 @@ class CameraManager: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     private var captureDevice: AVCaptureDevice?
     private var frameWidth: Int = 640
     private var frameHeight: Int = 480
+    /// The last portrait or landscape angle the device reported.
+    private var lastDeviceDegrees: Int = 0
 
     /// Called on the capture queue for every incoming frame. The pixel buffer
     /// is BGRA and can be handed to a FlutterTexture directly.
@@ -309,16 +311,19 @@ class CameraManager: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         }
     }
 
-    /// The current interface orientation in the same convention (degrees
-    /// clockwise from portrait).
+    /// The device orientation in the same convention (degrees clockwise from
+    /// portrait). A flat or unknown device keeps the last angle, so laying a
+    /// sideways phone down does not turn the preview to portrait.
     private func deviceOrientationDegrees() -> Int {
         switch UIDevice.current.orientation {
-        case .landscapeLeft: return 90
-        case .portraitUpsideDown: return 180
-        case .landscapeRight: return 270
-        case .portrait, .faceUp, .faceDown, .unknown: return 0
-        @unknown default: return 0
+        case .portrait: lastDeviceDegrees = 0
+        case .landscapeLeft: lastDeviceDegrees = 90
+        case .portraitUpsideDown: lastDeviceDegrees = 180
+        case .landscapeRight: lastDeviceDegrees = 270
+        case .faceUp, .faceDown, .unknown: break
+        @unknown default: break
         }
+        return lastDeviceDegrees
     }
 
     func release() {
@@ -328,6 +333,7 @@ class CameraManager: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         self.videoOutput = nil
         self.captureDevice = nil
         self.latestPixelBuffer = nil
+        self.lastDeviceDegrees = 0
     }
 
     func captureOutput(
